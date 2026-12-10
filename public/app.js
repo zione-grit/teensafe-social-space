@@ -1,4 +1,4 @@
-// TeenSafe app: draws each screen and talks to the server.
+// Ama2K app: draws each screen and talks to the server.
 // Screens are picked by the part after # in the address: #login, #signup, #home, #profile…
 // Each feature has its own file: feed.js, groups.js, help.js, admin.js (loaded in index.html).
 
@@ -28,7 +28,7 @@ const formData = (form) => Object.fromEntries(new FormData(form).entries());
 
 function loginScreen() {
   screen.innerHTML = `
-    <h1>Welcome to TeenSafe</h1>
+    <h1>Welcome to Ama2K</h1>
     <p class="muted">A safer place to share with your friends.</p>
     <form id="form" class="card">
       <label>Email <input name="email" type="email" autocomplete="email" required></label>
@@ -71,7 +71,7 @@ function signupScreen() {
 
 function profileScreen({ welcome = false } = {}) {
   screen.innerHTML = `
-    <h1>${welcome ? "Welcome to TeenSafe! 🎉" : "Me"}</h1>
+    <h1>${welcome ? "Welcome to Ama2K! 🎉" : "Me"}</h1>
     ${welcome ? `<p class="muted">Pick an avatar and say something about yourself, or skip this for now.</p>` : ""}
     <form id="form" class="card">
       <p class="big-avatar">${esc(me.avatar)}</p>

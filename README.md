@@ -1,6 +1,6 @@
-# TeenSafe Social Space
+# Ama2K
 
-A safety-first social space for teenagers: friends-only sharing, moderated groups, and a help centre. Built from the team's **TeenSafe Barebones Plan**, one stage at a time.
+Ama2K is a safety-first social space for teens: friends-only sharing, moderated groups, and a help centre. Built from the team's **TeenSafe Barebones Plan**, one stage at a time.
 
 ## Run it on your laptop
 
@@ -41,7 +41,7 @@ Open **http://localhost:3000**. On a laptop the database is PGlite, a small Post
 - **Passwords** are stored only as a scrambled version (scrypt) that can't be turned back.
 - **Logins** use a cookie that page scripts can't read. The database keeps only a fingerprint of it.
 - **Nobody can make themselves an admin.** Profile edits can only change display name, bio and avatar. Admins come from `ADMIN_EMAILS`.
-- **Age check at sign-up** (13 to 19; admins and mentors excepted). The range isn't shown anywhere: people outside it just see "Sorry, you don't qualify to join TeenSafe."
+- **Age check at sign-up** (13 to 19; admins and mentors excepted). The range isn't shown anywhere: people outside it just see "Sorry, you don't qualify to join Ama2K."
 - **Friends only:** the feed shows only your posts and your friends' posts. Group posts only reach group members.
 - **Help words** (for example "want to die", "hits me", "not safe at home") are never shown to others. The post is kept private, the writer sees free helplines straight away, and it goes to the top of the admins' queue for a kind check-in.
 - **No phone numbers** in posts or comments.

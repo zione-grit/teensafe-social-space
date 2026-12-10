@@ -23,7 +23,7 @@ async function helpScreen() {
             ${r.url ? `<p><a href="${esc(r.url)}" target="_blank" rel="noopener">Open website ↗</a></p>` : ""}
           </details>`).join("")}
       </div>`).join("")}
-    <p class="muted small">Something on TeenSafe upset you? Tap ⋯ on the post and choose Report. A trusted adult at GRIT will look at it.</p>`;
+    <p class="muted small">Something on Ama2K upset you? Tap ⋯ on the post and choose Report. A trusted adult at GRIT will look at it.</p>`;
 }
 
 // A pop-up window (uses the browser's built-in <dialog>)

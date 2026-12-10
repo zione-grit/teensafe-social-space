@@ -1,4 +1,4 @@
--- TeenSafe database: the tables from the plan's ERD (section 4), plus "sessions" for logins.
+-- Ama2K database: the tables from the plan's ERD (section 4), plus "sessions" for logins.
 -- Runs every time the server starts. "if not exists" means it never deletes anything.
 
 create table if not exists users (

@@ -1,4 +1,4 @@
-// TeenSafe server: sends the pages to the browser and answers the app's requests (the API).
+// Ama2K server: sends the pages to the browser and answers the app's requests (the API).
 // Plain Node.js, no framework, so every step is visible.
 //
 // Stage 1 (in this file): sign up, log in, log out, see and edit your profile.
@@ -83,7 +83,7 @@ async function api(req, res, url) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dob) || isNaN(Date.parse(dob))) return send(res, 400, { error: "Please enter your date of birth." });
     const age = ageOn(dob);
     // The age range isn't shown anywhere, so nobody knows which birthday to type.
-    if (!isAdmin && !isMentor && (age < 13 || age > 19)) return send(res, 400, { error: "Sorry, you don't qualify to join TeenSafe." });
+    if (!isAdmin && !isMentor && (age < 13 || age > 19)) return send(res, 400, { error: "Sorry, you don't qualify to join Ama2K." });
 
     if (await one("select 1 from users where username = $1", [username])) return send(res, 409, { error: "That username is taken. Try another." });
     if (await one("select 1 from users where email = $1", [email])) return send(res, 409, { error: "There's already an account with that email. Try logging in." });
@@ -190,4 +190,4 @@ http.createServer(async (req, res) => {
     if (!err.status) console.error(err);
     if (!res.headersSent) send(res, err.status || 500, { error: err.status ? err.message : "Something went wrong. Try again." });
   }
-}).listen(PORT, () => console.log(`TeenSafe running at http://localhost:${PORT}`));
+}).listen(PORT, () => console.log(`Ama2K running at http://localhost:${PORT}`));

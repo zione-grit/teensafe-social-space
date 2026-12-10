@@ -112,7 +112,7 @@ git push
   - The database link (`DATABASE_URL`) is a secret. Never put it on GitHub or WhatsApp. Only the Render owner types it, into Render.
 - **New table or column?** Add it to `schema.sql` in your pull request. Use `create table if not exists` or `alter table … add column if not exists`, so it never breaks anyone else's database.
 
-## 7. Who owns what (TeenSafe example)
+## 7. Who owns what (Ama2K example)
 
 | Team | Branch | Files |
 |---|---|---|
