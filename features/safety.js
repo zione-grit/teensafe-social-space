@@ -44,7 +44,7 @@ export async function flagForHelp(userId, targetType, targetId) {
 
 // Checks before saving any text people write. Returns an error message, or null if it's fine.
 export function checkText(me, text, max) {
-  if (me.status === "SUSPENDED") return "Your account is paused, so you can't post right now. You can still use Get help.";
+  if (me.status === "SUSPENDED") return "Your account is paused, so you can't post right now. You can still use the Resource Centre.";
   if (!text) return "Write something first.";
   if (text.length > max) return `Too long: ${max} characters at most.`;
   if (hasPhoneNumber(text)) return "For your safety, phone numbers can't be shared here.";

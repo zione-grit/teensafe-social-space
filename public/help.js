@@ -5,7 +5,8 @@ async function helpScreen() {
   let categories = [];
   try { ({ categories } = await api("GET", "/api/resources")); } catch { /* still show the numbers below */ }
   screen.innerHTML = `
-    <h1>Get help</h1>
+    <h1>Resource Centre</h1>
+    <p class="muted">Help, tips and people you can talk to. You can open this page without logging in.</p>
     <div class="card help-now">
       <h2>Call now</h2>
       <a class="call" href="tel:116">📞 Childline <b>116</b><span>Free, 24 hours, for anyone under 18</span></a>
@@ -67,7 +68,7 @@ function showHelp(data, after) {
     <div class="help-now">
       ${data.numbers.map((n) => `<a class="call" href="tel:${esc(n.phone.replace(/\s/g, ""))}">📞 <b>${esc(n.phone)}</b><span>${esc(n.name)}</span></a>`).join("")}
     </div>
-    <p><a href="#help">More help</a></p>
+    <p><a href="#resources">Open the Resource Centre</a></p>
     <form method="dialog"><button>OK</button></form>`);
   d.addEventListener("close", () => after && after());
 }

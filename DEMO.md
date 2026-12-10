@@ -18,8 +18,8 @@
 7. **Admin**:
    - The help-word post is at the top: *"Needs a kind check-in"*.
    - The report is below it, with **Hide it**, **Pause account**, **Dismiss**.
-   - Pause an account, then show that the paused person can still open **Get help**.
-8. **Get help**: works even when logged out. Free helplines, staying safe online, friendships and feelings.
+   - Pause an account, then show that the paused person can still open the **Resource Centre**.
+8. **Resource Centre**: works even when logged out. Free helplines, staying safe online, friendships and feelings.
 
 ## After the demo
 **Admin → Remove demo data.** Your own groups and accounts stay.

@@ -40,8 +40,19 @@ fieldset.avatars input:checked + span { border-color: var(--brand); background: 
 .help-now .call { display: block; text-decoration: none; color: var(--text); background: #fff4f4; border-radius: 12px; padding: 12px 14px; margin: 8px 0; font-size: 17px; }
 .help-now .call span { display: block; font-size: 13px; color: var(--muted); }
 nav#tabs { position: fixed; bottom: 0; left: 0; right: 0; display: flex; background: var(--card); box-shadow: 0 -1px 6px rgba(0,0,0,.08); }
-nav#tabs a { flex: 1; text-align: center; padding: 14px 4px; text-decoration: none; color: var(--muted); font-weight: 600; font-size: 14px; }
-nav#tabs a.on { color: var(--brand); }
+nav#tabs { z-index: 6; padding-bottom: env(safe-area-inset-bottom); }
+nav#tabs a { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 2px 10px; text-decoration: none; color: var(--muted); font-weight: 600; font-size: 12px; border-top: 3px solid transparent; }
+nav#tabs a span { font-size: 22px; line-height: 1.1; filter: grayscale(1); opacity: .7; }
+nav#tabs a.on { color: var(--brand); border-top-color: var(--brand); }
+nav#tabs a.on span { filter: none; opacity: 1; }
+/* Computers and tablets: tabs go at the top, under the header */
+@media (min-width: 768px) {
+  body { padding-bottom: 20px; }
+  nav#tabs { position: sticky; top: 56px; bottom: auto; box-shadow: 0 1px 4px rgba(0,0,0,.06); justify-content: center; }
+  nav#tabs a { flex: 0 1 120px; flex-direction: row; justify-content: center; gap: 6px; font-size: 15px; padding: 12px 6px; border-top: none; border-bottom: 3px solid transparent; }
+  nav#tabs a span { font-size: 18px; }
+  nav#tabs a.on { border-bottom-color: var(--brand); }
+}
 nav#tabs[hidden] { display: none; }
 
 /* Stage 2: people lists */
@@ -104,3 +115,7 @@ select { width: 100%; font: inherit; padding: 10px; margin-top: 6px; border: 2px
 .report blockquote { margin: 8px 0; padding: 10px 12px; background: #f7f7fb; border-radius: 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .resource-form { border-top: 1px solid #f0edfa; margin-top: 12px; padding-top: 8px; }
 #categoryForm input { margin: 0; flex: 1; }
+
+.skip { color: var(--muted); font-weight: 600; margin-left: 8px; }
+button:disabled { opacity: .6; cursor: default; }
+.help-link { white-space: nowrap; }

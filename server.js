@@ -157,7 +157,8 @@ async function file(res, pathname) {
   if (!target.startsWith(PUBLIC)) { res.writeHead(403); return res.end(); }   // no ../ tricks
   try {
     const data = await readFile(target);
-    res.writeHead(200, { "Content-Type": TYPES[path.extname(target)] || "application/octet-stream" });
+    // no-cache: the browser always checks for a newer version, so phones get updates straight after a deploy.
+    res.writeHead(200, { "Content-Type": TYPES[path.extname(target)] || "application/octet-stream", "Cache-Control": "no-cache" });
     res.end(data);
   } catch { res.writeHead(404); res.end("Not found"); }
 }

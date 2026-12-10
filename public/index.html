@@ -9,20 +9,21 @@
 <body>
   <header>
     <a href="#home" class="logo">TeenSafe</a>
-    <span class="head-links"><a href="#admin" id="adminLink" class="admin-link" hidden>Admin</a><a href="#help" class="help-link">Get help</a></span>
+    <span class="head-links"><a href="#admin" id="adminLink" class="admin-link" hidden>Admin</a><a href="#resources" class="help-link">Resource Centre</a></span>
   </header>
+
+  <!-- Shown only when logged in. At the bottom on phones (easy to reach with a thumb), at the top on computers. -->
+  <nav id="tabs" hidden aria-label="Main">
+    <a href="#home"><span aria-hidden="true">🏠</span>Feed</a>
+    <a href="#friends"><span aria-hidden="true">👋</span>Friends</a>
+    <a href="#groups"><span aria-hidden="true">👥</span>Groups</a>
+    <a href="#resources"><span aria-hidden="true">💜</span>Resources</a>
+    <a href="#profile"><span aria-hidden="true">🙂</span>Me</a>
+  </nav>
+
 
   <!-- Each screen is drawn here by app.js -->
   <main id="screen"></main>
-
-  <!-- Shown only when logged in -->
-  <nav id="tabs" hidden>
-    <a href="#home">Feed</a>
-    <a href="#friends">Friends</a>
-    <a href="#groups">Groups</a>
-    <a href="#help">Help</a>
-    <a href="#profile">Me</a>
-  </nav>
 
   <!-- One file per feature, so teams can work on different files. app.js goes last: it starts the app. -->
   <script src="feed.js"></script>

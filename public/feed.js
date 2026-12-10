@@ -118,7 +118,7 @@ async function feedScreen() {
   const { posts } = await api("GET", "/api/feed");
   screen.innerHTML = `
     <h1>Hi ${esc(me.avatar)} ${esc(me.displayName)}</h1>
-    ${me.status === "SUSPENDED" ? `<p class="card warn">Your account is paused for now, so you can read but not post. You can still use Get help.</p>` : postBox("What's on your mind?")}
+    ${me.status === "SUSPENDED" ? `<p class="card warn">Your account is paused for now, so you can read but not post. You can still use the Resource Centre.</p>` : postBox("What's on your mind?")}
     ${posts.map(postCard).join("") || `<div class="card"><p>Your feed is empty.</p><p class="muted">Only you and your friends' posts show here. <a href="#friends">Find your friends</a>.</p></div>`}`;
   wireComposer("/api/posts", feedScreen);
   screen.onclick = (e) => postClicks(e, feedScreen);

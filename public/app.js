@@ -39,7 +39,7 @@ function loginScreen() {
     <p>New here? <a href="#signup">Create an account</a></p>`;
   document.getElementById("form").onsubmit = async (e) => {
     e.preventDefault();
-    try { ({ me } = await api("POST", "/api/login", formData(e.target))); location.hash = "home"; route(); }
+    try { ({ me } = await api("POST", "/api/login", formData(e.target))); go("home"); }
     catch (err) { document.getElementById("error").textContent = err.message; }
   };
 }
@@ -64,14 +64,15 @@ function signupScreen() {
     <p>Already have an account? <a href="#login">Log in</a></p>`;
   document.getElementById("form").onsubmit = async (e) => {
     e.preventDefault();
-    try { ({ me } = await api("POST", "/api/signup", formData(e.target))); location.hash = "profile"; route(); }
+    try { ({ me } = await api("POST", "/api/signup", formData(e.target))); go("profile", { welcome: true }); }
     catch (err) { document.getElementById("error").textContent = err.message; }
   };
 }
 
-function profileScreen() {
+function profileScreen({ welcome = false } = {}) {
   screen.innerHTML = `
-    <h1>Me</h1>
+    <h1>${welcome ? "Welcome to TeenSafe! 🎉" : "Me"}</h1>
+    ${welcome ? `<p class="muted">Pick an avatar and say something about yourself, or skip this for now.</p>` : ""}
     <form id="form" class="card">
       <p class="big-avatar">${esc(me.avatar)}</p>
       <fieldset class="avatars"><legend>Pick an avatar</legend>
@@ -81,15 +82,21 @@ function profileScreen() {
       <label>Bio <textarea name="bio" maxlength="160" rows="2" placeholder="Something about you (no school, address or phone number)">${esc(me.bio)}</textarea></label>
       <p class="muted small">Username: <b>@${esc(me.username)}</b> · Email (private): ${esc(me.email)}${me.role === "ADMIN" ? " · <b>Admin</b>" : ""}</p>
       <p class="ok" id="saved" aria-live="polite"></p>
-      <button>Save</button>
+      <div class="row"><button>Save</button>${welcome ? `<a href="#home" class="skip">Skip</a>` : ""}</div>
     </form>
-    <button class="link" id="logout">Log out</button>`;
+    ${welcome ? "" : `<button class="link" id="logout">Log out</button>`}`;
   document.getElementById("form").onsubmit = async (e) => {
     e.preventDefault();
-    try { ({ me } = await api("POST", "/api/me", formData(e.target))); profileScreen(); document.getElementById("saved").textContent = "Saved ✓"; }
-    catch (err) { document.getElementById("saved").textContent = err.message; }
+    const button = e.target.querySelector("button");
+    button.disabled = true;
+    try {
+      ({ me } = await api("POST", "/api/me", formData(e.target)));
+      document.getElementById("saved").textContent = "Saved ✓";
+      setTimeout(() => go("home"), 900);   // show "Saved" for a moment, then go to the feed
+    } catch (err) { document.getElementById("saved").textContent = err.message; button.disabled = false; }
   };
-  document.getElementById("logout").onclick = async () => { await api("POST", "/api/logout", {}); me = null; location.hash = "login"; route(); };
+  const logout = document.getElementById("logout");
+  if (logout) logout.onclick = async () => { await api("POST", "/api/logout", {}); me = null; go("login"); };
 }
 
 // ---------- Stage 2: Friends ----------
@@ -158,19 +165,30 @@ async function friendsScreen(message = "") {
 }
 
 // ---------- Which screen? ----------
-async function route() {
+// Go to a screen. If we're already on it, draw it again (changing the # to the same value does nothing).
+function go(page, options) {
+  if (location.hash === "#" + page) route(options).catch(showError);
+  else { nextOptions = options; location.hash = page; }
+}
+let nextOptions;
+
+async function route(options = nextOptions) {
+  nextOptions = undefined;
   screen.onclick = null; // each screen sets its own click handler
   const page = location.hash.slice(1) || "home";
+  const tab = { group: "groups", help: "resources", "": "home" }[page.split("/")[0]] ?? page.split("/")[0];
+  window.scrollTo(0, 0);
   if (me === null) {
     try { ({ me, avatars } = await api("GET", "/api/me")); } catch { me = null; }
   }
   document.getElementById("tabs").hidden = !me;
   document.getElementById("adminLink").hidden = me?.role !== "ADMIN";
-  document.querySelectorAll("#tabs a").forEach((a) => a.classList.toggle("on", a.getAttribute("href") === "#" + page.split("/")[0]));
-  if (page === "help") return helpScreen();
+  document.querySelectorAll("#tabs a").forEach((a) => a.classList.toggle("on", a.getAttribute("href") === "#" + tab));
+  document.querySelectorAll("#tabs a").forEach((a) => a.toggleAttribute("aria-current", a.classList.contains("on")));
+  if (page === "resources" || page === "help") return helpScreen();
   if (!me) return page === "signup" ? signupScreen() : loginScreen();
   if (!avatars.length) ({ avatars } = await api("GET", "/api/me"));
-  if (page === "profile") return profileScreen();
+  if (page === "profile") return profileScreen(options);
   if (page === "friends") return friendsScreen();
   if (page === "groups") return groupsScreen();
   if (page.startsWith("group/")) return groupScreen(Number(page.split("/")[1]));
