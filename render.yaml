@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: teensafe-social-space
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      # The database link from Neon (a new, separate database from Safe Space).
+      - key: DATABASE_URL
+        sync: false
+      # Emails that become ADMIN when they sign up, separated by commas.
+      - key: ADMIN_EMAILS
+        sync: false

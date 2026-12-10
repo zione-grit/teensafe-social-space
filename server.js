@@ -1,0 +1,156 @@
+// TeenSafe server: sends the pages to the browser and answers the app's requests (the API).
+// Plain Node.js, no framework, so every step is visible.
+//
+// Stage 1 (this file so far): sign up, log in, log out, see and edit your profile.
+// Next stages add friends, posts, groups, the Resource Centre and reports.
+
+import http from "node:http";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { connect, query, one } from "./db.js";
+import { hashPassword, checkPassword, startSession, endSession, currentUser, readCookie, sessionCookie, tooManyTries, publicUser, myAccount } from "./auth.js";
+
+const PORT = process.env.PORT || 3000;
+const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), "public");
+// People with these emails become ADMIN when they sign up (set in the hosting settings).
+const ADMIN_EMAILS = String(process.env.ADMIN_EMAILS || "").toLowerCase().split(",").map((e) => e.trim()).filter(Boolean);
+const AVATARS = ["🦁", "🐯", "🦊", "🐼", "🐨", "🐸", "🦉", "🐙", "🦋", "🌻", "⚽", "🎧", "🎨", "📚", "🚀", "🌈"];
+
+// ---------- Small helpers ----------
+function send(res, status, data, headers = {}) {
+  res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...headers });
+  res.end(JSON.stringify(data));
+}
+
+async function readBody(req) {
+  let size = 0; const chunks = [];
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > 20_000) throw Object.assign(new Error("Too much text."), { status: 413 });
+    chunks.push(chunk);
+  }
+  try { return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}"); }
+  catch { throw Object.assign(new Error("Bad request."), { status: 400 }); }
+}
+
+const clean = (s, max) => String(s ?? "").replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, max);
+const ageOn = (dob) => {
+  const d = new Date(dob + "T00:00:00Z"), now = new Date();
+  let age = now.getUTCFullYear() - d.getUTCFullYear();
+  if (now.getUTCMonth() < d.getUTCMonth() || (now.getUTCMonth() === d.getUTCMonth() && now.getUTCDate() < d.getUTCDate())) age--;
+  return age;
+};
+
+// ---------- The API ----------
+async function api(req, res, url) {
+  const p = url.pathname;
+  const secure = req.headers["x-forwarded-proto"] === "https";
+
+  // Only accept JSON for changes. Other websites can't send JSON to us without permission,
+  // so this (with the SameSite cookie) stops them posting as you.
+  if (req.method === "POST" && !String(req.headers["content-type"] || "").startsWith("application/json")) {
+    return send(res, 415, { error: "Send JSON." });
+  }
+
+  // Sign up
+  if (req.method === "POST" && p === "/api/signup") {
+    const b = await readBody(req);
+    const username = clean(b.username, 20).toLowerCase();
+    const email = clean(b.email, 120).toLowerCase();
+    const displayName = clean(b.displayName, 40);
+    const password = String(b.password || "");
+    const dob = clean(b.dateOfBirth, 10);
+    const isAdmin = ADMIN_EMAILS.includes(email);
+
+    if (!/^[a-z0-9_.]{3,20}$/.test(username)) return send(res, 400, { error: "Username: 3 to 20 letters, numbers, _ or . (no spaces)." });
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return send(res, 400, { error: "Please enter a valid email." });
+    if (!displayName) return send(res, 400, { error: "Please choose a display name." });
+    if (password.length < 8) return send(res, 400, { error: "Password: at least 8 characters." });
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dob) || isNaN(Date.parse(dob))) return send(res, 400, { error: "Please enter your date of birth." });
+    const age = ageOn(dob);
+    if (!isAdmin && (age < 13 || age > 19)) return send(res, 400, { error: "TeenSafe is for people aged 13 to 19." });
+
+    if (await one("select 1 from users where username = $1", [username])) return send(res, 409, { error: "That username is taken. Try another." });
+    if (await one("select 1 from users where email = $1", [email])) return send(res, 409, { error: "There's already an account with that email. Try logging in." });
+
+    const user = await one(
+      `insert into users (username, email, password_hash, display_name, date_of_birth, role, avatar)
+       values ($1, $2, $3, $4, $5, $6, $7) returning *`,
+      [username, email, await hashPassword(password), displayName, dob, isAdmin ? "ADMIN" : "USER", AVATARS[Math.floor(Math.random() * AVATARS.length)]]);
+    const token = await startSession(user.id);
+    return send(res, 201, { me: myAccount(user) }, { "Set-Cookie": sessionCookie(token, secure) });
+  }
+
+  // Log in
+  if (req.method === "POST" && p === "/api/login") {
+    const b = await readBody(req);
+    const email = clean(b.email, 120).toLowerCase();
+    if (tooManyTries(`${req.socket.remoteAddress}|${email}`)) return send(res, 429, { error: "Too many tries. Wait 15 minutes and try again." });
+    const user = await one("select * from users where email = $1", [email]);
+    // Same message whether the email or the password is wrong, so nobody can test which emails have accounts.
+    if (!user || !(await checkPassword(String(b.password || ""), user.password_hash))) return send(res, 401, { error: "Email or password is wrong." });
+    const token = await startSession(user.id);
+    return send(res, 200, { me: myAccount(user) }, { "Set-Cookie": sessionCookie(token, secure) });
+  }
+
+  // Log out
+  if (req.method === "POST" && p === "/api/logout") {
+    await endSession(readCookie(req, "ts_session"));
+    return send(res, 200, { ok: true }, { "Set-Cookie": sessionCookie("", secure) });
+  }
+
+  // Everything below needs you to be logged in.
+  const me = await currentUser(req);
+  if (!me) return send(res, 401, { error: "Please log in." });
+
+  // Your own account
+  if (req.method === "GET" && p === "/api/me") return send(res, 200, { me: myAccount(me), avatars: AVATARS });
+
+  // Edit your profile: ONLY display name, bio and avatar. Role and status can never be changed here.
+  if (req.method === "POST" && p === "/api/me") {
+    const b = await readBody(req);
+    const displayName = clean(b.displayName, 40) || me.display_name;
+    const bio = clean(b.bio, 160);
+    const avatar = AVATARS.includes(b.avatar) ? b.avatar : me.avatar;
+    const user = await one("update users set display_name = $1, bio = $2, avatar = $3 where id = $4 returning *", [displayName, bio, avatar, me.id]);
+    return send(res, 200, { me: myAccount(user) });
+  }
+
+  // Someone's public profile
+  let m;
+  if (req.method === "GET" && (m = p.match(/^\/api\/users\/([a-z0-9_.]{3,20})$/))) {
+    const user = await one("select * from users where username = $1", [m[1]]);
+    if (!user) return send(res, 404, { error: "No one with that username." });
+    return send(res, 200, { user: publicUser(user) });
+  }
+
+  return send(res, 404, { error: "Not found." });
+}
+
+// ---------- Pages and files ----------
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon" };
+async function file(res, pathname) {
+  const target = path.normalize(path.join(PUBLIC, pathname === "/" ? "index.html" : pathname));
+  if (!target.startsWith(PUBLIC)) { res.writeHead(403); return res.end(); }   // no ../ tricks
+  try {
+    const data = await readFile(target);
+    res.writeHead(200, { "Content-Type": TYPES[path.extname(target)] || "application/octet-stream" });
+    res.end(data);
+  } catch { res.writeHead(404); res.end("Not found"); }
+}
+
+await connect();
+http.createServer(async (req, res) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  res.setHeader("X-Frame-Options", "DENY");
+  const url = new URL(req.url, "http://localhost");
+  try {
+    if (url.pathname.startsWith("/api/")) await api(req, res, url);
+    else await file(res, decodeURIComponent(url.pathname));
+  } catch (err) {
+    if (!err.status) console.error(err);
+    if (!res.headersSent) send(res, err.status || 500, { error: err.status ? err.message : "Something went wrong. Try again." });
+  }
+}).listen(PORT, () => console.log(`TeenSafe running at http://localhost:${PORT}`));

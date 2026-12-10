@@ -1,0 +1,17 @@
+{
+  "name": "teensafe-social-space",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A safety-first social space for teenagers, built from the TeenSafe plan.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20.12"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "pg": "^8.23.1"
+  }
+}
