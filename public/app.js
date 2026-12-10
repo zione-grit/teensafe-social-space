@@ -188,6 +188,7 @@ async function route(options = nextOptions) {
     try { ({ me, avatars } = await api("GET", "/api/me")); } catch { me = null; }
   }
   document.getElementById("tabs").hidden = !me;
+  document.body.classList.toggle("logged-in", !!me);   // the SOS button sits above the tabs when they show
   document.getElementById("adminLink").hidden = me?.role !== "ADMIN";
   document.querySelectorAll("#tabs a").forEach((a) => a.classList.toggle("on", a.getAttribute("href") === "#" + tab));
   document.querySelectorAll("#tabs a").forEach((a) => a.toggleAttribute("aria-current", a.classList.contains("on")));

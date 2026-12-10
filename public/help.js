@@ -72,3 +72,50 @@ function showHelp(data, after) {
     <form method="dialog"><button>OK</button></form>`);
   d.addEventListener("close", () => after && after());
 }
+
+// ---------- SOS (panic) button ----------
+// Shown on every screen, even before logging in. It does NOT alert anyone by itself (that needs a paid
+// SMS service later). It puts the free emergency numbers one tap away, and shows the teen where they are
+// so they can tell the person on the phone. The location stays on the phone: it is never sent to our server.
+function openSOS() {
+  const d = popup(`
+    <h2>🆘 Are you in danger right now?</h2>
+    <p class="muted small">Tap a number to call. These calls are free.</p>
+    <div class="help-now">
+      <a class="call" href="tel:10111">🚓 Police <b>10111</b><span>If you're in danger right now</span></a>
+      <a class="call" href="tel:112">📱 Emergency from any cellphone <b>112</b><span>Works even without airtime</span></a>
+      <a class="call" href="tel:116">☎️ Childline <b>116</b><span>Free, 24 hours, for anyone under 18</span></a>
+      <a class="call" href="tel:0800428428">💜 GBV Command Centre <b>0800 428 428</b><span>Free, 24 hours</span></a>
+    </div>
+    <div class="card where">
+      <button type="button" id="whereBtn" class="block">📍 Show where I am</button>
+      <div id="where" aria-live="polite"></div>
+    </div>
+    <p class="muted small">This button doesn't send an alert by itself. Call a number above, or send your location to someone you trust.</p>
+    <form method="dialog"><button class="small-btn soft block">Close</button></form>`);
+  d.classList.add("sos-panel");
+
+  d.querySelector("#whereBtn").onclick = () => {
+    const where = d.querySelector("#where");
+    if (!navigator.geolocation) { where.innerHTML = `<p class="error">This phone can't share its location.</p>`; return; }
+    where.innerHTML = `<p class="muted small">Finding you…</p>`;
+    navigator.geolocation.getCurrentPosition((pos) => {
+      const lat = pos.coords.latitude.toFixed(5), lon = pos.coords.longitude.toFixed(5);
+      const map = `https://www.google.com/maps?q=${lat},${lon}`;
+      const text = `I need help. This is where I am: ${map}`;
+      where.innerHTML = `
+        <p><b>You are here:</b> ${lat}, ${lon}<br><span class="muted small">Accurate to about ${Math.round(pos.coords.accuracy)} metres. Read these numbers to the person on the phone.</span></p>
+        <div class="row">
+          <a class="button soft" href="${map}" target="_blank" rel="noopener">Open in Maps</a>
+          <button type="button" id="shareBtn">Send to someone I trust</button>
+        </div>`;
+      d.querySelector("#shareBtn").onclick = () => {
+        if (navigator.share) navigator.share({ text }).catch(() => {});
+        else window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank", "noopener");
+      };
+    }, () => {
+      where.innerHTML = `<p class="error">We couldn't find your location. Turn on location for this site, or tell the person on the phone the nearest street or place.</p>`;
+    }, { enableHighAccuracy: true, timeout: 15000 });
+  };
+}
+document.getElementById("sosButton").onclick = openSOS;

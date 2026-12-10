@@ -222,3 +222,20 @@ details.resource summary { cursor: pointer; display: flex; flex-direction: colum
 @media (min-width: 1200px) {
   :root { --page: 720px; }
 }
+
+/* SOS button: round and red, always in the same place */
+.sos {
+  position: fixed; z-index: 31; right: 16px;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  width: 62px; height: 62px; padding: 0; border-radius: 50%;
+  font-weight: 800; font-size: 1rem; letter-spacing: .5px;
+  background: var(--danger); box-shadow: 0 8px 24px rgba(255, 90, 106, .5);
+  border: 3px solid rgba(255, 255, 255, .85);
+}
+body.logged-in .sos { bottom: calc(96px + env(safe-area-inset-bottom)); }   /* above the bottom tabs */
+.sos-panel .where { margin: 12px 0; }
+.sos-panel .call b { white-space: nowrap; }
+@media (max-height: 480px) and (orientation: landscape) { body.logged-in .sos { bottom: 72px; width: 54px; height: 54px; } }
+@media (min-width: 768px) {
+  .sos, body.logged-in .sos { bottom: 28px; right: 28px; }                    /* tabs are at the top here */
+}
