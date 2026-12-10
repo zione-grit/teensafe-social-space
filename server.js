@@ -1,14 +1,16 @@
 // TeenSafe server: sends the pages to the browser and answers the app's requests (the API).
 // Plain Node.js, no framework, so every step is visible.
 //
-// Stage 1 (this file so far): sign up, log in, log out, see and edit your profile.
-// Next stages add friends, posts, groups, the Resource Centre and reports.
+// Stage 1 (in this file): sign up, log in, log out, see and edit your profile.
+// Each later stage lives in its own file in features/ and is plugged in below with ONE line,
+// so teams can work on different files without getting in each other's way.
 
 import http from "node:http";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { connect, query, one } from "./db.js";
+import { friendsApi, blockedEitherWay } from "./features/friends.js";
 import { hashPassword, checkPassword, startSession, endSession, currentUser, readCookie, sessionCookie, tooManyTries, publicUser, myAccount } from "./auth.js";
 
 const PORT = process.env.PORT || 3000;
@@ -104,6 +106,9 @@ async function api(req, res, url) {
   const me = await currentUser(req);
   if (!me) return send(res, 401, { error: "Please log in." });
 
+  // ---------- Features: one line each ----------
+  if (await friendsApi(req, res, url, me, { send, readBody })) return;   // Stage 2: friends
+
   // Your own account
   if (req.method === "GET" && p === "/api/me") return send(res, 200, { me: myAccount(me), avatars: AVATARS });
 
@@ -121,7 +126,8 @@ async function api(req, res, url) {
   let m;
   if (req.method === "GET" && (m = p.match(/^\/api\/users\/([a-z0-9_.]{3,20})$/))) {
     const user = await one("select * from users where username = $1", [m[1]]);
-    if (!user) return send(res, 404, { error: "No one with that username." });
+    // Blocked either way? Act as if they don't exist.
+    if (!user || (Number(user.id) !== Number(me.id) && await blockedEitherWay(me.id, user.id))) return send(res, 404, { error: "No one with that username." });
     return send(res, 200, { user: publicUser(user) });
   }
 

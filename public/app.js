@@ -112,12 +112,78 @@ function helpScreen() {
     <p class="muted">More help, guides and trusted websites are coming in Stage 5 (the Resource Centre).</p>`;
 }
 
+// ---------- Stage 2: Friends ----------
+// One person's row: avatar, name, @username, and buttons on the right.
+const personRow = (u, buttons) => `
+  <li class="person">
+    <span class="avatar">${esc(u.avatar)}</span>
+    <span class="who"><b>${esc(u.displayName)}</b><span class="muted small">@${esc(u.username)}</span></span>
+    <span class="actions">${buttons}</span>
+  </li>`;
+const btn = (label, action, value, cls = "") => `<button class="small-btn ${cls}" data-action="${action}" data-value="${esc(value)}">${esc(label)}</button>`;
+
+async function friendsScreen(message = "") {
+  const data = await api("GET", "/api/friends");
+  screen.innerHTML = `
+    <h1>Friends</h1>
+    <div class="card">
+      <label>Find a friend by username <input id="search" placeholder="Type at least 2 letters" autocomplete="off"></label>
+      <ul class="people" id="results"></ul>
+      <p class="muted small">Only add people you know in real life.</p>
+    </div>
+    <p class="ok" id="msg" aria-live="polite">${esc(message)}</p>
+    ${data.incoming.length ? `<div class="card"><h2>Requests for you</h2><ul class="people">
+      ${data.incoming.map((r) => personRow(r.from, btn("Accept", "accept", r.requestId) + btn("Decline", "decline", r.requestId, "soft"))).join("")}</ul></div>` : ""}
+    <div class="card"><h2>Your friends (${data.friends.length})</h2>
+      ${data.friends.length ? `<ul class="people">${data.friends.map((u) => personRow(u, btn("Unfriend", "unfriend", u.username, "soft") + btn("Block", "block", u.username, "danger"))).join("")}</ul>`
+        : `<p class="muted">No friends yet. Search for someone you know above.</p>`}
+    </div>
+    ${data.outgoing.length ? `<div class="card"><h2>Waiting for an answer</h2><ul class="people">
+      ${data.outgoing.map((r) => personRow(r.to, btn("Cancel", "cancel", r.requestId, "soft"))).join("")}</ul></div>` : ""}
+    ${data.blocked.length ? `<div class="card"><h2>People you blocked</h2><p class="muted small">They can't find you or send you requests.</p><ul class="people">
+      ${data.blocked.map((u) => personRow(u, btn("Unblock", "unblock", u.username, "soft"))).join("")}</ul></div>` : ""}`;
+
+  // Search as you type (waits a moment after the last key, so we don't ask the server on every letter)
+  let timer;
+  document.getElementById("search").oninput = (e) => {
+    clearTimeout(timer);
+    timer = setTimeout(async () => {
+      const { users } = await api("GET", "/api/users/search?q=" + encodeURIComponent(e.target.value));
+      const label = { friend: `<span class="muted small">Friends ✓</span>`, sent: `<span class="muted small">Requested</span>`, received: `<span class="muted small">Sent you a request</span>` };
+      document.getElementById("results").innerHTML = users.map((u) => personRow(u, label[u.connection] || btn("Add friend", "add", u.username))).join("")
+        || (e.target.value.length >= 2 ? `<li class="muted small">No one found.</li>` : "");
+    }, 300);
+  };
+
+  // One click handler for every button on this screen
+  screen.onclick = async (e) => {
+    const b = e.target.closest("button[data-action]");
+    if (!b) return;
+    const { action, value } = b.dataset;
+    if (action === "block" && !confirm(`Block @${value}? You'll stop being friends, and they won't be able to find you.`)) return;
+    if (action === "unfriend" && !confirm(`Unfriend @${value}?`)) return;
+    b.disabled = true;
+    const done = {
+      add: ["POST", "/api/friends/request", { username: value }, "Request sent ✓"],
+      accept: ["POST", `/api/friends/requests/${value}/accept`, {}, "You're now friends ✓"],
+      decline: ["POST", `/api/friends/requests/${value}/decline`, {}, "Request declined"],
+      cancel: ["POST", `/api/friends/requests/${value}/cancel`, {}, "Request cancelled"],
+      unfriend: ["POST", "/api/friends/remove", { username: value }, "Unfriended"],
+      block: ["POST", "/api/blocks", { username: value }, "Blocked"],
+      unblock: ["POST", "/api/blocks/remove", { username: value }, "Unblocked"],
+    }[action];
+    try { await api(done[0], done[1], done[2]); friendsScreen(done[3]); }
+    catch (err) { document.getElementById("msg").textContent = err.message; b.disabled = false; }
+  };
+}
+
 function comingSoon(name, stage) {
   screen.innerHTML = `<h1>${esc(name)}</h1><p class="muted">Coming in Stage ${stage}.</p>`;
 }
 
 // ---------- Which screen? ----------
 async function route() {
+  screen.onclick = null; // each screen sets its own click handler
   const page = location.hash.slice(1) || "home";
   if (me === null) {
     try { ({ me, avatars } = await api("GET", "/api/me")); } catch { me = null; }
@@ -128,7 +194,7 @@ async function route() {
   if (!me) return page === "signup" ? signupScreen() : loginScreen();
   if (!avatars.length) ({ avatars } = await api("GET", "/api/me"));
   if (page === "profile") return profileScreen();
-  if (page === "friends") return comingSoon("Friends", 2);
+  if (page === "friends") return friendsScreen();
   if (page === "groups") return comingSoon("Groups", 4);
   return homeScreen();
 }

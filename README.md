@@ -26,7 +26,7 @@ Open **http://localhost:3000**. On a laptop the database is PGlite, a small Post
 | Stage | What | Status |
 |---|---|---|
 | 1 | Database (all the plan's tables), sign up, log in, profile | ✅ Done |
-| 2 | Friends: search by username, requests, accept or decline, block | To do |
+| 2 | Friends: search by username, requests, accept or decline, block | ✅ Done |
 | 3 | Friends feed: posts, likes, comments, delete (hide) | To do |
 | 4 | Groups and group moderators | To do |
 | 5 | Resource Centre | To do |
@@ -52,6 +52,8 @@ Open **http://localhost:3000**. On a laptop the database is PGlite, a small Post
 | `auth.js` | Passwords, logins and what others may see about a user |
 | `db.js` | Connects to Postgres (online) or PGlite (laptop) |
 | `schema.sql` | All the tables from the plan's ERD |
+| `features/friends.js` | Stage 2: friends, requests, block |
+| `TEAMWORK.md` | How teams build together: branches, pull requests, merging |
 | `public/` | The app: `index.html`, `app.js`, `styles.css` |
 
 ## Different from the plan, and why
