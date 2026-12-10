@@ -12,3 +12,9 @@ services:
       # Emails that become ADMIN when they sign up, separated by commas.
       - key: ADMIN_EMAILS
         sync: false
+      # Adult mentors' emails: they can sign up and moderate groups, without admin powers.
+      - key: MENTOR_EMAILS
+        sync: false
+      # Turns on the AI check of posts and comments (OpenAI's free moderation model).
+      - key: OPENAI_API_KEY
+        sync: false

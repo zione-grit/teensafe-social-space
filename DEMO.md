@@ -14,7 +14,9 @@
    - Try posting a phone number: it's refused.
    - Post something with a help word, for example *"I don't feel safe at home"*: it's kept private, and the help numbers pop up.
 5. **Report**: tap ⋯ on a post → **Report post** → pick a reason. *"The person never knows who reported them."*
-6. **Groups**: open **Study buddies**. Post, then show the moderator tools: **Remove** a member, **Make moderator**.
+6. **Groups**: open **Study buddies**. Show what it's for, its rules, the moderators, and "Open · 2 of 25 members". Post, then show the moderator tools: **Add a moderator**, **Remove** a member.
+   - Create a new group (Groups → New group): it says **Getting ready** until 2 trained moderators look after it.
+   - **Me → Safety course**: the 5 lessons a moderator must pass.
 7. **Admin**:
    - The help-word post is at the top: *"Needs a kind check-in"*.
    - The report is below it, with **Hide it**, **Pause account**, **Dismiss**.

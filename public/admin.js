@@ -11,16 +11,21 @@ async function adminScreen(message = "") {
     <div class="card">
       <h2>Reports to check (${reports.length})</h2>
       ${reports.map((r) => `
-        <div class="report ${r.help ? "help" : ""}" data-report="${r.id}">
-          <p>${r.help ? `<b>💜 Needs a kind check-in.</b> Kept private because of help words.` : `<b>${esc(r.type.toLowerCase())}</b> reported by @${esc(r.reporter)}: ${esc(r.reason)}`}
+        <div class="report ${r.help ? "help" : r.ai ? "ai" : ""}" data-report="${r.id}">
+          <p>${r.help ? `<b>💜 Needs a kind check-in.</b> ${esc(r.reason.replace(/^HELP: /, ""))}`
+            : r.ai ? `<b>🤖 ${esc(r.reason)}</b>`
+            : `<b>${esc(r.type.toLowerCase())}</b> reported by @${esc(r.reporter)}: ${esc(r.reason)}`}
             <span class="muted small"> · ${timeAgo(r.createdAt)}</span></p>
           ${r.target ? `
             <blockquote>${r.target.owner ? `${esc(r.target.owner.avatar)} <b>@${esc(r.target.owner.username)}</b>${r.target.ownerStatus === "SUSPENDED" ? " (paused)" : ""}<br>` : ""}${esc(r.target.preview)}
-              ${r.target.status === "HIDDEN" ? `<span class="muted small"> (hidden)</span>` : ""}</blockquote>`
+              ${r.target.status === "HIDDEN" ? `<span class="muted small"> (hidden)</span>` : ""}</blockquote>
+            ${r.target.postId ? `<p><a href="#post/${r.target.postId}">Open it, with its comments ↗</a>${r.target.groupId ? ` · <a href="#group/${r.target.groupId}">Open the group ↗</a>` : ""}</p>`
+              : r.target.groupId ? `<p><a href="#group/${r.target.groupId}">Open the group ↗</a></p>` : ""}`
             : `<p class="muted small">This was deleted.</p>`}
           <div class="row">
             ${r.help ? `${btn("Checked in, done", "done", r.id)} ${btn("Fine to show", "restore", r.id, "soft")}`
               : `${["POST", "COMMENT"].includes(r.type) && r.target?.status !== "HIDDEN" ? btn("Hide it", "hide", r.id, "danger") : ""}
+                 ${["POST", "COMMENT"].includes(r.type) && r.target?.status === "HIDDEN" ? btn("Fine to show", "restore", r.id, "soft") : ""}
                  ${r.target?.owner && r.target.ownerStatus !== "SUSPENDED" ? btn("Pause account", "suspend", r.id, "danger") : ""}
                  ${btn("Done", "done", r.id)} ${btn("Dismiss", "dismiss", r.id, "soft")}`}
           </div>

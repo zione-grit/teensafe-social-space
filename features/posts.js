@@ -10,7 +10,7 @@
 import { query, one } from "../db.js";
 import { publicUser } from "../auth.js";
 import { areFriends, blockedEitherWay } from "./friends.js";
-import { needsHelp, flagForHelp, checkText, HELP_MESSAGE } from "./safety.js";
+import { checkText, screenText, reportIfNeeded } from "./safety.js";
 
 const POST_MAX = 1000, COMMENT_MAX = 500;
 
@@ -70,12 +70,12 @@ export async function createPost(me, text, groupId = null) {
   if (problem) return [400, { error: problem }];
   const recent = await one("select count(*)::int as n from posts where author_id = $1 and created_at > now() - interval '10 minutes'", [me.id]);
   if (recent.n >= 20) return [429, { error: "You're posting a lot. Take a short break and try again." }];
-  const held = needsHelp(content);
+  const verdict = await screenText(content);   // help words and the AI check (safety.js)
   const post = await one(
     "insert into posts (author_id, group_id, content, visibility, status) values ($1, $2, $3, $4, $5) returning id",
-    [me.id, groupId, content, groupId ? "GROUP" : "FRIENDS", held ? "HIDDEN" : "ACTIVE"]);
-  if (held) { await flagForHelp(me.id, "POST", post.id); return [201, HELP_MESSAGE]; }
-  return [201, { ok: true, id: Number(post.id) }];
+    [me.id, groupId, content, groupId ? "GROUP" : "FRIENDS", verdict.status]);
+  await reportIfNeeded(me.id, "POST", post.id, verdict);
+  return [201, verdict.reply || { ok: true, id: Number(post.id) }];
 }
 
 // ---------- The API ----------
@@ -90,6 +90,14 @@ export async function postsApi(req, res, url, me, { send, readBody }) {
        and (p.author_id = $1 or (u.status = 'ACTIVE' and exists(select 1 from friendships f
          where f.user_a_id = least(p.author_id, $1) and f.user_b_id = greatest(p.author_id, $1))))`);
     return send(res, 200, { posts }), true;
+  }
+
+  // One post on its own (the "Open" link in the admin queue goes here)
+  if (req.method === "GET" && (m = p.match(/^\/api\/posts\/(\d+)$/))) {
+    const post = await one("select * from posts where id = $1", [m[1]]);
+    if (!(await canSee(me, post))) return send(res, 404, { error: "That post isn't there anymore." }), true;
+    const [shown] = await loadPosts(me, "p.id = $2", [post.id]);
+    return send(res, 200, { post: { ...shown, hidden: post.status === "HIDDEN" } }), true;
   }
 
   // New friends post
@@ -141,11 +149,11 @@ export async function postsApi(req, res, url, me, { send, readBody }) {
     const content = String((await readBody(req)).content || "").trim();
     const problem = checkText(me, content, COMMENT_MAX);
     if (problem) return send(res, 400, { error: problem }), true;
-    const held = needsHelp(content);
+    const verdict = await screenText(content);
     const c = await one("insert into comments (post_id, author_id, content, status) values ($1, $2, $3, $4) returning id",
-      [post.id, me.id, content, held ? "HIDDEN" : "ACTIVE"]);
-    if (held) { await flagForHelp(me.id, "COMMENT", c.id); return send(res, 201, HELP_MESSAGE), true; }
-    return send(res, 201, { ok: true, id: Number(c.id) }), true;
+      [post.id, me.id, content, verdict.status]);
+    await reportIfNeeded(me.id, "COMMENT", c.id, verdict);
+    return send(res, 201, verdict.reply || { ok: true, id: Number(c.id) }), true;
   }
 
   // Delete (hide) a comment: its writer, the post's writer, a group moderator, or an admin.

@@ -15,14 +15,14 @@ async function findTarget(me, type, id) {
   if (type === "POST") {
     const p = await one("select p.*, u.username, u.display_name, u.avatar, u.bio, u.status as user_status from posts p join users u on u.id = p.author_id where p.id = $1", [id]);
     if (!p || !(await canSee(me, p))) return null;
-    return { ownerId: Number(p.author_id), owner: publicUser(p), ownerStatus: p.user_status, preview: p.content, status: p.status };
+    return { ownerId: Number(p.author_id), owner: publicUser(p), ownerStatus: p.user_status, preview: p.content, status: p.status, postId: Number(p.id), groupId: p.group_id ? Number(p.group_id) : null };
   }
   if (type === "COMMENT") {
     const c = await one("select c.*, u.username, u.display_name, u.avatar, u.bio, u.status as user_status from comments c join users u on u.id = c.author_id where c.id = $1", [id]);
     if (!c) return null;
     const post = await one("select * from posts where id = $1", [c.post_id]);
     if (me.role !== "ADMIN" && (c.status !== "ACTIVE" || !(await canSee(me, post)))) return null;
-    return { ownerId: Number(c.author_id), owner: publicUser(c), ownerStatus: c.user_status, preview: c.content, status: c.status };
+    return { ownerId: Number(c.author_id), owner: publicUser(c), ownerStatus: c.user_status, preview: c.content, status: c.status, postId: Number(c.post_id), groupId: post?.group_id ? Number(post.group_id) : null };
   }
   if (type === "USER") {
     const u = await one("select * from users where id = $1", [id]);
@@ -32,7 +32,7 @@ async function findTarget(me, type, id) {
   if (type === "GROUP") {
     const g = await one("select * from groups where id = $1", [id]);
     if (!g) return null;
-    return { ownerId: null, owner: null, preview: `Group: ${g.name}` };
+    return { ownerId: null, owner: null, preview: `Group: ${g.name}`, groupId: Number(g.id) };
   }
   return null;
 }
@@ -68,13 +68,14 @@ export async function reportsApi(req, res, url, me, { send, readBody }) {
   if (req.method === "GET" && p === "/api/admin/reports") {
     const rows = await query(
       `select r.*, u.username as reporter from reports r join users u on u.id = r.reporter_id
-       where r.status = 'OPEN' order by (r.reason like 'HELP:%') desc, r.created_at limit 100`);
+       where r.status = 'OPEN' order by (r.reason like 'HELP:%') desc, (r.reason like 'AI:%') desc, r.created_at limit 100`);
     const reports = [];
     for (const r of rows) {
       const t = await findTarget(me, r.target_type, r.target_id);
       reports.push({ id: Number(r.id), type: r.target_type, targetId: Number(r.target_id), reason: r.reason,
-        help: r.reason.startsWith("HELP:"), reporter: r.reason.startsWith("HELP:") ? null : r.reporter, createdAt: r.created_at,
-        target: t ? { preview: t.preview, owner: t.owner, ownerStatus: t.ownerStatus, status: t.status } : null });
+        help: r.reason.startsWith("HELP:"), ai: r.reason.startsWith("AI"),
+        reporter: r.reason.startsWith("HELP:") || r.reason.startsWith("AI") ? null : r.reporter, createdAt: r.created_at,
+        target: t ? { preview: t.preview, owner: t.owner, ownerStatus: t.ownerStatus, status: t.status, postId: t.postId || null, groupId: t.groupId || null } : null });
     }
     const suspended = (await query("select * from users where status = 'SUSPENDED' order by username")).map(publicUser);
     return send(res, 200, { reports, suspended }), true;

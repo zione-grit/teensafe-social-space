@@ -52,6 +52,7 @@ function wireComposer(path, reload) {
     try {
       const data = await api("POST", path, formData(form));
       if (data.held) return showHelp(data, reload);
+      if (data.waiting) { alert(data.message); return reload(); }
       reload();
     } catch (err) { document.getElementById("composeError").textContent = err.message; }
   };
@@ -83,6 +84,7 @@ async function openComments(card) {
     try {
       const data = await api("POST", `/api/posts/${id}/comments`, formData(e.target));
       if (data.held) return showHelp(data, () => openComments(card));
+      if (data.waiting) { alert(data.message); return openComments(card); }
       card.querySelector('[data-act="comments"] span').textContent = Number(card.querySelector('[data-act="comments"] span').textContent) + 1;
       openComments(card);
     } catch (err) { box.querySelector(".error").textContent = err.message; }
@@ -122,4 +124,15 @@ async function feedScreen() {
     ${posts.map(postCard).join("") || `<div class="card"><p>Your feed is empty.</p><p class="muted">Only you and your friends' posts show here. <a href="#friends">Find your friends</a>.</p></div>`}`;
   wireComposer("/api/posts", feedScreen);
   screen.onclick = (e) => postClicks(e, feedScreen);
+}
+
+// One post on its own page, with its comments open. Admins reach it from the "Open" link in the queue.
+async function postScreen(id) {
+  const { post } = await api("GET", `/api/posts/${id}`);
+  screen.innerHTML = `
+    <p><a href="javascript:history.back()">← Back</a>${post.groupId ? ` · <a href="#group/${post.groupId}">Open the group</a>` : ""}</p>
+    ${post.hidden ? `<p class="card warn-card">This post is hidden: only admins can see it.</p>` : ""}
+    ${postCard(post)}`;
+  openComments(screen.querySelector("[data-post]"));
+  screen.onclick = (e) => postClicks(e, () => postScreen(id));
 }

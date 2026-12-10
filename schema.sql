@@ -125,3 +125,20 @@ create table if not exists resources (
   is_published boolean not null default false,
   created_at   timestamptz not null default now()
 );
+
+-- ---------- Added after the first version ----------
+-- "alter ... add column if not exists" adds a column to a table that already has data, without losing anything.
+
+-- Adult mentors (from MENTOR_EMAILS): can sign up at any age and be group moderators, but have no admin powers.
+alter table users add column if not exists is_mentor boolean not null default false;
+
+-- Every group says what it's for, has rules, and a limit on members (25 unless an admin changes it).
+alter table groups add column if not exists rules text not null default '';
+alter table groups add column if not exists max_members integer not null default 25;
+
+-- Who passed the moderator safety course. A group opens when 2 trained moderators (at least 1 adult) look after it.
+create table if not exists course_completions (
+  user_id   bigint primary key references users(id) on delete cascade,
+  score     integer not null,
+  passed_at timestamptz not null default now()
+);

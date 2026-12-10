@@ -70,4 +70,4 @@ export function tooManyTries(key) {
 export const publicUser = (u) => u && ({ id: Number(u.id), username: u.username, displayName: u.display_name, bio: u.bio, avatar: u.avatar });
 
 // What you see about yourself.
-export const myAccount = (u) => u && ({ ...publicUser(u), email: u.email, role: u.role, status: u.status });
+export const myAccount = (u) => u && ({ ...publicUser(u), email: u.email, role: u.role, status: u.status, isMentor: !!u.is_mentor });

@@ -61,28 +61,53 @@ ok("new friend's post appears", (await Bo("GET", "/api/feed")).posts.some((p) =>
 await Bo("POST", "/api/blocks", { username: C.username });
 ok("after block it's gone", !(await Bo("GET", "/api/feed")).posts.some((p) => p.id === pc.id));
 
-// ---------- Stage 4: groups ----------
-ok("teens can't create groups", (await A("POST", "/api/groups", { name: "Secret club" })).status === 403);
-const g = await Admin("POST", "/api/groups", { name: `Study ${stamp}`, description: "Homework help", theme: "📚" });
+// ---------- Stage 4: groups, the safety course, moderators ----------
+const PASS = [1, 0, 2, 1, 1];   // the right answers to the course
+ok("teens can't create groups", (await A("POST", "/api/groups", { name: "Secret club", description: "A group for secrets" })).status === 403);
+ok("a group must say what it's for", (await Admin("POST", "/api/groups", { name: "No purpose" })).status === 400);
+const g = await Admin("POST", "/api/groups", { name: `Study ${stamp}`, description: "Homework help for everyone", rules: "Be kind.", theme: "📚", maxMembers: 5 });
 ok("admin creates a group", g.status === 201);
-ok("non-member can't post", (await A("POST", `/api/groups/${g.id}/posts`, { content: "hi" })).status === 403);
-ok("non-member sees no posts", (await A("GET", `/api/groups/${g.id}`)).posts.length === 0);
-await A("POST", `/api/groups/${g.id}/join`, {}); await C("POST", `/api/groups/${g.id}/join`, {});
+const g0 = await A("GET", `/api/groups/${g.id}`);
+ok("new group is 'getting ready', not open", g0.open === false && g0.trainedCount === 0 && g0.group.rules === "Be kind.");
+ok("can't join a group that isn't open", (await A("POST", `/api/groups/${g.id}/join`, {})).status === 403);
+const fail1 = await A("POST", "/api/course", { answers: [0, 1, 0, 0, 0] });
+ok("course: 0 of 5 fails", fail1.passed === false && fail1.score === 0);
+ok("course: 4 of 5 passes", (await A("POST", "/api/course", { answers: [1, 0, 2, 1, 0] })).passed === true);
+ok("course answers aren't sent to the browser", !JSON.stringify(await C("GET", "/api/course")).includes('"answer"'));
+ok("untrained person can't be added as moderator", (await Admin("POST", `/api/groups/${g.id}/moderators`, { username: C.username })).status === 400);
+ok("admin adds trained A as moderator by username", (await Admin("POST", `/api/groups/${g.id}/moderators`, { username: "@" + A.username })).status === 200);
+const g1 = await A("GET", `/api/groups/${g.id}`);
+ok("1 trained teen moderator: still not open (needs 2, one adult)", g1.open === false && g1.trainedCount === 1 && g1.isModerator);
+await Admin("POST", "/api/course", { answers: PASS });
+const g2 = await A("GET", `/api/groups/${g.id}`);
+ok("admin passes the course: group opens", g2.open === true && g2.trainedCount === 2);
+ok("moderators listed for everyone", g2.moderators.length === 2 && g2.moderators.some((m) => m.adult));
+ok("non-member can't post", (await C("POST", `/api/groups/${g.id}/posts`, { content: "hi" })).status === 403);
+ok("non-member sees no posts", (await C("GET", `/api/groups/${g.id}`)).posts.length === 0);
+await C("POST", `/api/groups/${g.id}/join`, {});
 const gp = await C("POST", `/api/groups/${g.id}/posts`, { content: "Anyone done question 4?" });
 ok("member posts in the group", gp.status === 201);
-ok("other member sees it", (await A("GET", `/api/groups/${g.id}`)).posts.some((p) => p.id === gp.id));
+ok("moderator sees it", (await A("GET", `/api/groups/${g.id}`)).posts.some((p) => p.id === gp.id));
 ok("group posts don't go into the friends feed", !(await C("GET", "/api/feed")).posts.some((p) => p.id === gp.id));
-ok("members can't see the member list", (await A("GET", `/api/groups/${g.id}`)).members.length === 0);
-ok("member can't ban", (await A("POST", `/api/groups/${g.id}/members/${C.id}`, { action: "ban" })).status === 403);
-ok("admin makes A a moderator", (await Admin("POST", `/api/groups/${g.id}/members/${A.id}`, { action: "moderator" })).status === 200);
+ok("members can't see the member list", (await C("GET", `/api/groups/${g.id}`)).members.length === 0);
+ok("member can't ban", (await C("POST", `/api/groups/${g.id}/members/${A.id}`, { action: "ban" })).status === 403);
+ok("member can't add moderators", (await C("POST", `/api/groups/${g.id}/moderators`, { username: A.username })).status === 403);
 ok("moderator A sees members", (await A("GET", `/api/groups/${g.id}`)).members.length === 3);
-ok("moderator can't make moderators", (await A("POST", `/api/groups/${g.id}/members/${C.id}`, { action: "moderator" })).status === 403);
+ok("moderator edits rules", (await A("POST", `/api/groups/${g.id}/settings`, { description: "Homework help for everyone", rules: "Be kind. No pictures.", maxMembers: 100 })).status === 200
+  && (await C("GET", `/api/groups/${g.id}`)).group.rules === "Be kind. No pictures." && (await C("GET", `/api/groups/${g.id}`)).group.max === 5);
 ok("moderator hides C's group post", (await A("POST", `/api/posts/${gp.id}/delete`, {})).status === 200);
 ok("moderator bans C", (await A("POST", `/api/groups/${g.id}/members/${C.id}`, { action: "ban" })).status === 200);
 ok("banned C can't post", (await C("POST", `/api/groups/${g.id}/posts`, { content: "back!" })).status === 403);
 ok("banned C can't rejoin", (await C("POST", `/api/groups/${g.id}/join`, {})).status === 403);
 ok("banned C sees no posts", (await C("GET", `/api/groups/${g.id}`)).posts.length === 0);
 ok("moderator can't ban the admin", (await A("POST", `/api/groups/${g.id}/members/${Admin.id}`, { action: "ban" })).status === 403);
+// Member limit (this group: 5 members; moderators don't count)
+const extra = [];
+for (const n of ["d1", "d2", "d3", "d4", "d5", "d6"]) extra.push(await person(n));
+const joins = [];
+for (const x of extra) joins.push((await x("POST", `/api/groups/${g.id}/join`, {})).status);
+ok("member limit: 5 join, the 6th is told it's full", joins.filter((s) => s === 200).length === 5 && joins[5] === 403);
+ok("group shows as full", (await extra[5]("GET", "/api/groups")).groups.find((x) => x.id === g.id).full === true);
 
 // ---------- Stage 5: Resource Centre ----------
 const pub = await browser()("GET", "/api/resources");

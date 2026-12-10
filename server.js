@@ -16,12 +16,17 @@ import { groupsApi } from "./features/groups.js";
 import { resourcesApi, seedResources } from "./features/resources.js";
 import { reportsApi } from "./features/reports.js";
 import { demoApi } from "./features/demo.js";
+import { courseApi } from "./features/course.js";
+import { aiOn } from "./features/aimod.js";
 import { hashPassword, checkPassword, startSession, endSession, currentUser, readCookie, sessionCookie, tooManyTries, publicUser, myAccount } from "./auth.js";
 
 const PORT = process.env.PORT || 3000;
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), "public");
 // People with these emails become ADMIN when they sign up (set in the hosting settings).
-const ADMIN_EMAILS = String(process.env.ADMIN_EMAILS || "").toLowerCase().split(",").map((e) => e.trim()).filter(Boolean);
+const emailList = (v) => String(v || "").toLowerCase().split(",").map((e) => e.trim()).filter(Boolean);
+const ADMIN_EMAILS = emailList(process.env.ADMIN_EMAILS);
+// Adult mentors: can sign up (no age check) and moderate groups, but have no admin powers.
+const MENTOR_EMAILS = emailList(process.env.MENTOR_EMAILS);
 const AVATARS = ["🦁", "🐯", "🦊", "🐼", "🐨", "🐸", "🦉", "🐙", "🦋", "🌻", "⚽", "🎧", "🎨", "📚", "🚀", "🌈"];
 
 // ---------- Small helpers ----------
@@ -69,6 +74,7 @@ async function api(req, res, url) {
     const password = String(b.password || "");
     const dob = clean(b.dateOfBirth, 10);
     const isAdmin = ADMIN_EMAILS.includes(email);
+    const isMentor = MENTOR_EMAILS.includes(email);
 
     if (!/^[a-z0-9_.]{3,20}$/.test(username)) return send(res, 400, { error: "Username: 3 to 20 letters, numbers, _ or . (no spaces)." });
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return send(res, 400, { error: "Please enter a valid email." });
@@ -76,15 +82,16 @@ async function api(req, res, url) {
     if (password.length < 8) return send(res, 400, { error: "Password: at least 8 characters." });
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dob) || isNaN(Date.parse(dob))) return send(res, 400, { error: "Please enter your date of birth." });
     const age = ageOn(dob);
-    if (!isAdmin && (age < 13 || age > 19)) return send(res, 400, { error: "TeenSafe is for people aged 13 to 19." });
+    // The age range isn't shown anywhere, so nobody knows which birthday to type.
+    if (!isAdmin && !isMentor && (age < 13 || age > 19)) return send(res, 400, { error: "Sorry, you don't qualify to join TeenSafe." });
 
     if (await one("select 1 from users where username = $1", [username])) return send(res, 409, { error: "That username is taken. Try another." });
     if (await one("select 1 from users where email = $1", [email])) return send(res, 409, { error: "There's already an account with that email. Try logging in." });
 
     const user = await one(
-      `insert into users (username, email, password_hash, display_name, date_of_birth, role, avatar)
-       values ($1, $2, $3, $4, $5, $6, $7) returning *`,
-      [username, email, await hashPassword(password), displayName, dob, isAdmin ? "ADMIN" : "USER", AVATARS[Math.floor(Math.random() * AVATARS.length)]]);
+      `insert into users (username, email, password_hash, display_name, date_of_birth, role, avatar, is_mentor)
+       values ($1, $2, $3, $4, $5, $6, $7, $8) returning *`,
+      [username, email, await hashPassword(password), displayName, dob, isAdmin ? "ADMIN" : "USER", AVATARS[Math.floor(Math.random() * AVATARS.length)], isMentor]);
     const token = await startSession(user.id);
     return send(res, 201, { me: myAccount(user) }, { "Set-Cookie": sessionCookie(token, secure) });
   }
@@ -110,6 +117,7 @@ async function api(req, res, url) {
   let me = await currentUser(req);
   // Someone whose email was added to ADMIN_EMAILS after they signed up becomes admin now.
   if (me && me.role !== "ADMIN" && ADMIN_EMAILS.includes(me.email)) me = await one("update users set role = 'ADMIN' where id = $1 returning *", [me.id]);
+  if (me && !me.is_mentor && MENTOR_EMAILS.includes(me.email)) me = await one("update users set is_mentor = true where id = $1 returning *", [me.id]);
   const tools = { send, readBody };
 
   // The Resource Centre works without logging in, so help is never behind a login.
@@ -124,9 +132,13 @@ async function api(req, res, url) {
   if (await groupsApi(req, res, url, me, tools)) return;                  // Stage 4: groups
   if (await reportsApi(req, res, url, me, tools)) return;                 // Stage 6: reports and admin
   if (await demoApi(req, res, url, me, tools)) return;                    // Stage 7: demo data
+  if (await courseApi(req, res, url, me, tools)) return;                  // Moderator safety course
 
   // Your own account
-  if (req.method === "GET" && p === "/api/me") return send(res, 200, { me: myAccount(me), avatars: AVATARS });
+  if (req.method === "GET" && p === "/api/me") {
+    const trained = !!(await one("select 1 from course_completions where user_id = $1", [me.id]));
+    return send(res, 200, { me: { ...myAccount(me), trained }, avatars: AVATARS });
+  }
 
   // Edit your profile: ONLY display name, bio and avatar. Role and status can never be changed here.
   if (req.method === "POST" && p === "/api/me") {
@@ -165,6 +177,7 @@ async function file(res, pathname) {
 
 await connect();
 await seedResources();
+console.log(aiOn() ? "AI check: on" : "AI check: off (add OPENAI_API_KEY to turn it on)");
 http.createServer(async (req, res) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Referrer-Policy", "no-referrer");

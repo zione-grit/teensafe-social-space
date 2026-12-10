@@ -19,6 +19,8 @@ Open **http://localhost:3000**. On a laptop the database is PGlite, a small Post
 |---|---|
 | `DATABASE_URL` | Online only: the Postgres link from Neon. Use a **new** database, not the Safe Space one. |
 | `ADMIN_EMAILS` | Emails that become **ADMIN**, separated by commas. Works for people who already signed up too: they become admin the next time they open the app. |
+| `MENTOR_EMAILS` | Adult mentors' emails, separated by commas. They can sign up at any age and moderate groups, but have no admin powers. |
+| `OPENAI_API_KEY` | Turns on the AI check of posts and comments (OpenAI's moderation model, which is free). Without it, the check is skipped. |
 | `PORT` | Optional. Default 3000. |
 
 ## Build stages (from the plan)
@@ -39,13 +41,15 @@ Open **http://localhost:3000**. On a laptop the database is PGlite, a small Post
 - **Passwords** are stored only as a scrambled version (scrypt) that can't be turned back.
 - **Logins** use a cookie that page scripts can't read. The database keeps only a fingerprint of it.
 - **Nobody can make themselves an admin.** Profile edits can only change display name, bio and avatar. Admins come from `ADMIN_EMAILS`.
-- **Ages 13 to 19** only (admins excepted).
+- **Age check at sign-up** (13 to 19; admins and mentors excepted). The range isn't shown anywhere: people outside it just see "Sorry, you don't qualify to join TeenSafe."
 - **Friends only:** the feed shows only your posts and your friends' posts. Group posts only reach group members.
 - **Help words** (for example "want to die", "hits me", "not safe at home") are never shown to others. The post is kept private, the writer sees free helplines straight away, and it goes to the top of the admins' queue for a kind check-in.
 - **No phone numbers** in posts or comments.
 - **Report everywhere:** posts, comments, people and groups. Reporters stay anonymous.
 - **Admins** hide posts and pause accounts. Paused people can still read and get help.
-- **Only admins create groups and choose moderators.** Moderators remove posts and members.
+- **Groups:** only admins create them, and each must say what it's for. A group opens when **2 moderators who passed the safety course** look after it, at least one an adult (mentor or admin). Moderators add other trained moderators by username, edit the rules, remove posts and members. **25 members** at most unless an admin changes it.
+- **Safety course** (`features/course.js`): 5 short lessons with a question each, pass with 4 of 5. Needed to be a moderator.
+- **AI oversight** (`features/aimod.js`): every post and comment is checked. Clearly harmful ones are held back and sent to the admins with a link; "not sure" ones show but admins get a note; self-harm is treated like help words. People decide, never the AI.
 - **Help works without logging in.**
 - **Too many wrong passwords** (10 in 15 minutes) slow down.
 - **Other websites can't post as you:** changes must be sent as JSON, and the cookie is SameSite.
@@ -66,7 +70,9 @@ Open **http://localhost:3000**. On a laptop the database is PGlite, a small Post
 | `features/resources.js` | Stage 5: Resource Centre |
 | `features/reports.js` | Stage 6: reports and the admin queue |
 | `features/demo.js` | Stage 7: demo data |
-| `public/feed.js`, `groups.js`, `help.js`, `admin.js` | The screens, one file per feature |
+| `features/course.js` | The moderator safety course (lessons and questions) |
+| `features/aimod.js` | The AI check of posts and comments |
+| `public/feed.js`, `groups.js`, `help.js`, `admin.js`, `course.js` | The screens, one file per feature |
 | `tests/` | Tests for every stage |
 | `TEAMWORK.md` | How teams build together: branches, pull requests, merging |
 | `public/` | The app: `index.html`, `app.js`, `styles.css` |

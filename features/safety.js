@@ -8,6 +8,7 @@
 // 3. Paused (suspended) accounts can read and get help, but can't post, comment, like or add friends.
 
 import { query } from "../db.js";
+import { aiCheck } from "./aimod.js";
 
 // Whole words or phrases only, so "therapist" doesn't match "rapist" and "skill" doesn't match "kill".
 const HELP_WORDS = [
@@ -36,12 +37,6 @@ export const HELP_MESSAGE = {
   ],
 };
 
-// Put a held post or comment at the top of the admins' queue.
-export async function flagForHelp(userId, targetType, targetId) {
-  await query("insert into reports (reporter_id, target_type, target_id, reason) values ($1, $2, $3, $4)",
-    [userId, targetType, targetId, "HELP: help words, kept private. Please check in kindly."]);
-}
-
 // Checks before saving any text people write. Returns an error message, or null if it's fine.
 export function checkText(me, text, max) {
   if (me.status === "SUSPENDED") return "Your account is paused, so you can't post right now. You can still use the Resource Centre.";
@@ -49,4 +44,24 @@ export function checkText(me, text, max) {
   if (text.length > max) return `Too long: ${max} characters at most.`;
   if (hasPhoneNumber(text)) return "For your safety, phone numbers can't be shared here.";
   return null;
+}
+
+// ---------- Before saving a post or comment: help words first, then the AI check ----------
+
+const WAITING = { waiting: true, message: "Thanks! This will show once a moderator has checked it." };
+
+// Decide what happens to new text. Returns { status: "ACTIVE" | "HIDDEN", reason (for the admins) or null, reply (for the writer) or null }
+export async function screenText(text) {
+  if (needsHelp(text)) return { status: "HIDDEN", reason: "HELP: help words, kept private. Please check in kindly.", reply: HELP_MESSAGE };
+  const ai = await aiCheck(text);
+  if (ai.action === "help") return { status: "HIDDEN", reason: "HELP: may be about self-harm, kept private. Please check in kindly.", reply: HELP_MESSAGE };
+  if (ai.action === "hold") return { status: "HIDDEN", reason: `AI: ${ai.label}. Held back until someone checks it.`, reply: WAITING };
+  if (ai.action === "note") return { status: "ACTIVE", reason: `AI (not sure): ${ai.label}. It's showing. Please have a look.`, reply: null };
+  return { status: "ACTIVE", reason: null, reply: null };
+}
+
+// After saving: tell the admins if needed.
+export async function reportIfNeeded(userId, targetType, targetId, verdict) {
+  if (!verdict.reason) return;
+  await query("insert into reports (reporter_id, target_type, target_id, reason) values ($1, $2, $3, $4)", [userId, targetType, targetId, verdict.reason]);
 }

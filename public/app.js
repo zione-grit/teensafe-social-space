@@ -39,7 +39,7 @@ function loginScreen() {
     <p>New here? <a href="#signup">Create an account</a></p>`;
   document.getElementById("form").onsubmit = async (e) => {
     e.preventDefault();
-    try { ({ me } = await api("POST", "/api/login", formData(e.target))); go("home"); }
+    try { await api("POST", "/api/login", formData(e.target)); me = null; go("home"); }
     catch (err) { document.getElementById("error").textContent = err.message; }
   };
 }
@@ -56,7 +56,7 @@ function signupScreen() {
         <input name="email" type="email" autocomplete="email" required></label>
       <label>Password <span class="muted small">(at least 8 characters)</span>
         <input name="password" type="password" autocomplete="new-password" required minlength="8"></label>
-      <label>Date of birth <span class="muted small">(private: only to check you're 13 to 19)</span>
+      <label>Date of birth <span class="muted small">(private: nobody else sees it)</span>
         <input name="dateOfBirth" type="date" required></label>
       <p class="error" id="error" aria-live="polite"></p>
       <button>Create account</button>
@@ -64,7 +64,7 @@ function signupScreen() {
     <p>Already have an account? <a href="#login">Log in</a></p>`;
   document.getElementById("form").onsubmit = async (e) => {
     e.preventDefault();
-    try { ({ me } = await api("POST", "/api/signup", formData(e.target))); go("profile", { welcome: true }); }
+    try { await api("POST", "/api/signup", formData(e.target)); me = null; go("profile", { welcome: true }); }
     catch (err) { document.getElementById("error").textContent = err.message; }
   };
 }
@@ -80,17 +80,23 @@ function profileScreen({ welcome = false } = {}) {
       </fieldset>
       <label>Display name <input name="displayName" value="${esc(me.displayName)}" maxlength="40" required></label>
       <label>Bio <textarea name="bio" maxlength="160" rows="2" placeholder="Something about you (no school, address or phone number)">${esc(me.bio)}</textarea></label>
-      <p class="muted small">Username: <b>@${esc(me.username)}</b> · Email (private): ${esc(me.email)}${me.role === "ADMIN" ? " · <b>Admin</b>" : ""}</p>
+      <p class="muted small">Username: <b>@${esc(me.username)}</b> · Email (private): ${esc(me.email)}${me.role === "ADMIN" ? " · <b>Admin</b>" : me.isMentor ? " · <b>Mentor</b>" : ""}</p>
       <p class="ok" id="saved" aria-live="polite"></p>
       <div class="row"><button>Save</button>${welcome ? `<a href="#home" class="skip">Skip</a>` : ""}</div>
     </form>
-    ${welcome ? "" : `<button class="link" id="logout">Log out</button>`}`;
+    ${welcome ? "" : `
+    <div class="card"><h2>Safety course 🛡️</h2>
+      <p class="muted small">${me.trained ? "✅ You passed. You can be a group moderator." : "Want to help look after a group? Pass this short course first."}</p>
+      <a class="button soft" href="#course">${me.trained ? "Look at it again" : "Start the course"}</a></div>
+    <button class="link" id="logout">Log out</button>`}`;
   document.getElementById("form").onsubmit = async (e) => {
     e.preventDefault();
     const button = e.target.querySelector("button");
     button.disabled = true;
     try {
+      const trained = me.trained;
       ({ me } = await api("POST", "/api/me", formData(e.target)));
+      me.trained = trained;
       document.getElementById("saved").textContent = "Saved ✓";
       setTimeout(() => go("home"), 900);   // show "Saved" for a moment, then go to the feed
     } catch (err) { document.getElementById("saved").textContent = err.message; button.disabled = false; }
@@ -176,7 +182,7 @@ async function route(options = nextOptions) {
   nextOptions = undefined;
   screen.onclick = null; // each screen sets its own click handler
   const page = location.hash.slice(1) || "home";
-  const tab = { group: "groups", help: "resources", "": "home" }[page.split("/")[0]] ?? page.split("/")[0];
+  const tab = { group: "groups", help: "resources", course: "profile", post: "home", "": "home" }[page.split("/")[0]] ?? page.split("/")[0];
   window.scrollTo(0, 0);
   if (me === null) {
     try { ({ me, avatars } = await api("GET", "/api/me")); } catch { me = null; }
@@ -192,6 +198,8 @@ async function route(options = nextOptions) {
   if (page === "friends") return friendsScreen();
   if (page === "groups") return groupsScreen();
   if (page.startsWith("group/")) return groupScreen(Number(page.split("/")[1]));
+  if (page.startsWith("post/")) return postScreen(Number(page.split("/")[1]));
+  if (page === "course") { me.trained = (await api("GET", "/api/me")).me.trained; return courseScreen(); }
   if (page === "admin") return adminScreen();
   return feedScreen();
 }
