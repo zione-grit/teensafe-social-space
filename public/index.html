@@ -9,7 +9,7 @@
 <body>
   <header>
     <a href="#home" class="logo">TeenSafe</a>
-    <a href="#help" class="help-link">Get help</a>
+    <span class="head-links"><a href="#admin" id="adminLink" class="admin-link" hidden>Admin</a><a href="#help" class="help-link">Get help</a></span>
   </header>
 
   <!-- Each screen is drawn here by app.js -->
@@ -24,6 +24,11 @@
     <a href="#profile">Me</a>
   </nav>
 
+  <!-- One file per feature, so teams can work on different files. app.js goes last: it starts the app. -->
+  <script src="feed.js"></script>
+  <script src="groups.js"></script>
+  <script src="help.js"></script>
+  <script src="admin.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

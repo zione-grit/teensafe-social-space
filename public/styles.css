@@ -54,3 +54,53 @@ li.person .actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: 
 button.small-btn { padding: 7px 12px; font-size: 14px; border-radius: 10px; }
 button.small-btn.soft { background: #ede8ff; color: var(--brand-dark); }
 button.small-btn.danger { background: #fdecec; color: var(--danger); }
+
+/* Header links */
+.head-links { display: flex; gap: 8px; align-items: center; }
+.admin-link { color: var(--brand); font-weight: 700; text-decoration: none; font-size: 14px; padding: 6px 10px; border-radius: 999px; background: #ede8ff; }
+.admin-link[hidden] { display: none; }
+
+/* Stage 3: posts */
+.composer textarea { resize: vertical; }
+.post-head { display: flex; align-items: center; gap: 10px; }
+.post-head .who, .group-row .who { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.avatar { font-size: 26px; width: 40px; height: 40px; display: grid; place-items: center; background: #f3f0ff; border-radius: 50%; flex: none; }
+.small-av { font-size: 16px; width: 28px; height: 28px; }
+.post-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 16px; line-height: 1.45; margin: 12px 0; }
+.post-actions { display: flex; gap: 8px; }
+button.react { background: #f5f3ff; color: var(--text); font-weight: 600; padding: 8px 14px; border-radius: 999px; }
+button.react.on { background: #ede8ff; color: var(--brand-dark); }
+details.more { position: relative; }
+details.more summary { list-style: none; cursor: pointer; font-size: 22px; padding: 0 8px; color: var(--muted); }
+details.more summary::-webkit-details-marker { display: none; }
+details.more .menu { position: absolute; right: 0; top: 28px; background: #fff; border-radius: 12px; box-shadow: 0 6px 24px rgba(0,0,0,.15); z-index: 3; min-width: 190px; overflow: hidden; }
+details.more .menu button { display: block; width: 100%; text-align: left; background: none; color: var(--text); font-weight: 500; border-radius: 0; padding: 12px 14px; }
+details.more .menu button:hover { background: #f5f3ff; }
+.comments { border-top: 1px solid #f0edfa; margin-top: 12px; padding-top: 8px; }
+.comment-list { list-style: none; padding: 0; margin: 0 0 8px; }
+.comment-list li { display: flex; align-items: flex-start; gap: 8px; margin: 8px 0; flex-wrap: wrap; }
+.comment-list .bubble { background: #f5f3ff; border-radius: 14px; padding: 8px 12px; flex: 1; min-width: 60%; overflow-wrap: anywhere; }
+.comment-form { display: flex; gap: 8px; }
+.comment-form input { margin: 0; }
+button.link.small { font-size: 13px; padding: 2px 4px; }
+
+/* Stage 4: groups */
+a.group-row { display: flex; gap: 12px; align-items: center; text-decoration: none; color: var(--text); }
+.warn { color: var(--danger); }
+
+/* Stage 5 and 6: help, report and help pop-ups */
+details.resource { border-top: 1px solid #f0edfa; padding: 10px 0; }
+details.resource summary { cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+dialog.popup { border: none; border-radius: var(--radius); padding: 20px; width: min(440px, 92vw); box-shadow: 0 10px 40px rgba(0,0,0,.25); }
+dialog.popup::backdrop { background: rgba(31, 27, 46, .45); }
+label.choice { display: flex; gap: 10px; align-items: center; font-weight: 500; margin: 8px 0; }
+label.choice input { width: auto; margin: 0; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+select { width: 100%; font: inherit; padding: 10px; margin-top: 6px; border: 2px solid #e2ddf5; border-radius: 12px; background: #fff; }
+
+/* Admin */
+.report { border-top: 1px solid #f0edfa; padding: 12px 0; }
+.report.help { background: #faf5ff; border-left: 5px solid var(--brand); padding: 12px; border-radius: 10px; margin: 8px 0; }
+.report blockquote { margin: 8px 0; padding: 10px 12px; background: #f7f7fb; border-radius: 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.resource-form { border-top: 1px solid #f0edfa; margin-top: 12px; padding-top: 8px; }
+#categoryForm input { margin: 0; flex: 1; }

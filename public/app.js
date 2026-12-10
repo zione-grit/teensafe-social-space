@@ -1,5 +1,6 @@
 // TeenSafe app: draws each screen and talks to the server.
 // Screens are picked by the part after # in the address: #login, #signup, #home, #profile…
+// Each feature has its own file: feed.js, groups.js, help.js, admin.js (loaded in index.html).
 
 const screen = document.getElementById("screen");
 let me = null;       // the logged-in person, or null
@@ -68,16 +69,6 @@ function signupScreen() {
   };
 }
 
-function homeScreen() {
-  screen.innerHTML = `
-    <h1>Hi ${esc(me.avatar)} ${esc(me.displayName)}</h1>
-    ${me.status === "SUSPENDED" ? `<p class="card warn">Your account is paused. You can still read the Help page.</p>` : ""}
-    <div class="card">
-      <h2>Your friends feed</h2>
-      <p class="muted">Coming in Stage 3: posts from you and your friends only. Never from strangers.</p>
-    </div>`;
-}
-
 function profileScreen() {
   screen.innerHTML = `
     <h1>Me</h1>
@@ -99,17 +90,6 @@ function profileScreen() {
     catch (err) { document.getElementById("saved").textContent = err.message; }
   };
   document.getElementById("logout").onclick = async () => { await api("POST", "/api/logout", {}); me = null; location.hash = "login"; route(); };
-}
-
-function helpScreen() {
-  screen.innerHTML = `
-    <h1>Get help</h1>
-    <div class="card help-now">
-      <h2>Get help now</h2>
-      <a class="call" href="tel:116">📞 Childline <b>116</b><span>Free, 24 hours, for anyone under 18</span></a>
-      <a class="call" href="tel:10111">🚓 Police emergency <b>10111</b><span>If you're in danger right now</span></a>
-    </div>
-    <p class="muted">More help, guides and trusted websites are coming in Stage 5 (the Resource Centre).</p>`;
 }
 
 // ---------- Stage 2: Friends ----------
@@ -177,10 +157,6 @@ async function friendsScreen(message = "") {
   };
 }
 
-function comingSoon(name, stage) {
-  screen.innerHTML = `<h1>${esc(name)}</h1><p class="muted">Coming in Stage ${stage}.</p>`;
-}
-
 // ---------- Which screen? ----------
 async function route() {
   screen.onclick = null; // each screen sets its own click handler
@@ -189,15 +165,23 @@ async function route() {
     try { ({ me, avatars } = await api("GET", "/api/me")); } catch { me = null; }
   }
   document.getElementById("tabs").hidden = !me;
-  document.querySelectorAll("#tabs a").forEach((a) => a.classList.toggle("on", a.getAttribute("href") === "#" + page));
+  document.getElementById("adminLink").hidden = me?.role !== "ADMIN";
+  document.querySelectorAll("#tabs a").forEach((a) => a.classList.toggle("on", a.getAttribute("href") === "#" + page.split("/")[0]));
   if (page === "help") return helpScreen();
   if (!me) return page === "signup" ? signupScreen() : loginScreen();
   if (!avatars.length) ({ avatars } = await api("GET", "/api/me"));
   if (page === "profile") return profileScreen();
   if (page === "friends") return friendsScreen();
-  if (page === "groups") return comingSoon("Groups", 4);
-  return homeScreen();
+  if (page === "groups") return groupsScreen();
+  if (page.startsWith("group/")) return groupScreen(Number(page.split("/")[1]));
+  if (page === "admin") return adminScreen();
+  return feedScreen();
 }
 
-window.addEventListener("hashchange", route);
-route();
+window.addEventListener("hashchange", () => route().catch(showError));
+// If a screen fails to load (for example the internet dropped), say so instead of a blank page.
+function showError(err) {
+  if (err.status === 401) { me = null; location.hash = "login"; return; }
+  screen.innerHTML = `<div class="card"><p>Something went wrong: ${esc(err.message)}</p><button onclick="route().catch(showError)">Try again</button></div>`;
+}
+route().catch(showError);

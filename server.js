@@ -11,6 +11,11 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { connect, query, one } from "./db.js";
 import { friendsApi, blockedEitherWay } from "./features/friends.js";
+import { postsApi } from "./features/posts.js";
+import { groupsApi } from "./features/groups.js";
+import { resourcesApi, seedResources } from "./features/resources.js";
+import { reportsApi } from "./features/reports.js";
+import { demoApi } from "./features/demo.js";
 import { hashPassword, checkPassword, startSession, endSession, currentUser, readCookie, sessionCookie, tooManyTries, publicUser, myAccount } from "./auth.js";
 
 const PORT = process.env.PORT || 3000;
@@ -102,12 +107,23 @@ async function api(req, res, url) {
     return send(res, 200, { ok: true }, { "Set-Cookie": sessionCookie("", secure) });
   }
 
+  let me = await currentUser(req);
+  // Someone whose email was added to ADMIN_EMAILS after they signed up becomes admin now.
+  if (me && me.role !== "ADMIN" && ADMIN_EMAILS.includes(me.email)) me = await one("update users set role = 'ADMIN' where id = $1 returning *", [me.id]);
+  const tools = { send, readBody };
+
+  // The Resource Centre works without logging in, so help is never behind a login.
+  if (await resourcesApi(req, res, url, me, tools)) return;               // Stage 5: Resource Centre
+
   // Everything below needs you to be logged in.
-  const me = await currentUser(req);
   if (!me) return send(res, 401, { error: "Please log in." });
 
   // ---------- Features: one line each ----------
-  if (await friendsApi(req, res, url, me, { send, readBody })) return;   // Stage 2: friends
+  if (await friendsApi(req, res, url, me, tools)) return;                 // Stage 2: friends
+  if (await postsApi(req, res, url, me, tools)) return;                   // Stage 3: feed, likes, comments
+  if (await groupsApi(req, res, url, me, tools)) return;                  // Stage 4: groups
+  if (await reportsApi(req, res, url, me, tools)) return;                 // Stage 6: reports and admin
+  if (await demoApi(req, res, url, me, tools)) return;                    // Stage 7: demo data
 
   // Your own account
   if (req.method === "GET" && p === "/api/me") return send(res, 200, { me: myAccount(me), avatars: AVATARS });
@@ -147,6 +163,7 @@ async function file(res, pathname) {
 }
 
 await connect();
+await seedResources();
 http.createServer(async (req, res) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Referrer-Policy", "no-referrer");
