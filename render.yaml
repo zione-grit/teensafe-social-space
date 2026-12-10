@@ -18,3 +18,10 @@ services:
       # Turns on the AI check of posts and comments (OpenAI's free moderation model).
       - key: OPENAI_API_KEY
         sync: false
+      # Later, to send "Forgot password?" emails: the app's address, the sender, and ONE service key.
+      - key: APP_URL
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false

@@ -18,6 +18,8 @@ import { reportsApi } from "./features/reports.js";
 import { demoApi } from "./features/demo.js";
 import { courseApi } from "./features/course.js";
 import { aiOn } from "./features/aimod.js";
+import { recoveryApi } from "./features/recovery.js";
+import { emailOn } from "./features/email.js";
 import { hashPassword, checkPassword, startSession, endSession, currentUser, readCookie, sessionCookie, tooManyTries, publicUser, myAccount } from "./auth.js";
 
 const PORT = process.env.PORT || 3000;
@@ -123,6 +125,9 @@ async function api(req, res, url) {
   // The Resource Centre works without logging in, so help is never behind a login.
   if (await resourcesApi(req, res, url, me, tools)) return;               // Stage 5: Resource Centre
 
+  // Forgot password and admin reset links (forgot and reset work without logging in).
+  if (await recoveryApi(req, res, url, me, tools)) return;
+
   // Everything below needs you to be logged in.
   if (!me) return send(res, 401, { error: "Please log in." });
 
@@ -178,6 +183,7 @@ async function file(res, pathname) {
 await connect();
 await seedResources();
 console.log(aiOn() ? "AI check: on" : "AI check: off (add OPENAI_API_KEY to turn it on)");
+console.log(emailOn() ? "Email: on" : "Email: off (password reset links come from an admin for now)");
 http.createServer(async (req, res) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Referrer-Policy", "no-referrer");

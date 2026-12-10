@@ -35,6 +35,8 @@ async function adminScreen(message = "") {
     ${suspended.length ? `<div class="card"><h2>Paused accounts</h2><p class="muted small">They can read and get help, but not post, comment, like or add friends.</p>
       <ul class="people">${suspended.map((u) => personRow(u, btn("Un-pause", "unsuspend", u.id, "soft"))).join("")}</ul></div>` : ""}
 
+    ${resetCard()}
+
     <div class="card">
       <h2>Resource Centre</h2>
       <ul class="people">${res.resources.map((r) => `
@@ -92,6 +94,7 @@ async function adminScreen(message = "") {
     } catch (err) { document.getElementById("adminMsg").textContent = err.message; }
   };
 
+  wireResetCard();
   const rf = document.getElementById("resourceForm");
   rf.onsubmit = async (e) => {
     e.preventDefault();

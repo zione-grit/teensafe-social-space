@@ -26,15 +26,17 @@ const formData = (form) => Object.fromEntries(new FormData(form).entries());
 
 // ---------- Screens ----------
 
-function loginScreen() {
+function loginScreen({ message = "" } = {}) {
   screen.innerHTML = `
     <h1>Welcome to Ama2K</h1>
     <p class="muted">A safer place to share with your friends.</p>
+    ${message ? `<p class="ok">${esc(message)}</p>` : ""}
     <form id="form" class="card">
       <label>Email <input name="email" type="email" autocomplete="email" required></label>
       <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
       <p class="error" id="error" aria-live="polite"></p>
       <button>Log in</button>
+      <p class="small"><a href="#forgot">Forgot password?</a></p>
     </form>
     <p>New here? <a href="#signup">Create an account</a></p>`;
   document.getElementById("form").onsubmit = async (e) => {
@@ -193,7 +195,8 @@ async function route(options = nextOptions) {
   document.querySelectorAll("#tabs a").forEach((a) => a.classList.toggle("on", a.getAttribute("href") === "#" + tab));
   document.querySelectorAll("#tabs a").forEach((a) => a.toggleAttribute("aria-current", a.classList.contains("on")));
   if (page === "resources" || page === "help") return helpScreen();
-  if (!me) return page === "signup" ? signupScreen() : loginScreen();
+  if (page.startsWith("reset/")) return resetScreen(page.slice(6));
+  if (!me) return page === "signup" ? signupScreen() : page === "forgot" ? forgotScreen() : loginScreen(options);
   if (!avatars.length) ({ avatars } = await api("GET", "/api/me"));
   if (page === "profile") return profileScreen(options);
   if (page === "friends") return friendsScreen();

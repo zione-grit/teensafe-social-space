@@ -142,3 +142,14 @@ create table if not exists course_completions (
   score     integer not null,
   passed_at timestamptz not null default now()
 );
+
+-- Password reset links. Only a fingerprint (hash) of each link is kept. A link works once, and only until expires_at.
+-- made_by: the admin who made it (empty when it came by email).
+create table if not exists password_resets (
+  token_hash  text primary key,
+  user_id     bigint not null references users(id) on delete cascade,
+  made_by     bigint references users(id) on delete set null,
+  expires_at  timestamptz not null,
+  used_at     timestamptz,
+  created_at  timestamptz not null default now()
+);

@@ -21,6 +21,8 @@ Open **http://localhost:3000**. On a laptop the database is PGlite, a small Post
 | `ADMIN_EMAILS` | Emails that become **ADMIN**, separated by commas. Works for people who already signed up too: they become admin the next time they open the app. |
 | `MENTOR_EMAILS` | Adult mentors' emails, separated by commas. They can sign up at any age and moderate groups, but have no admin powers. |
 | `OPENAI_API_KEY` | Turns on the AI check of posts and comments (OpenAI's moderation model, which is free). Without it, the check is skipped. |
+| `APP_URL` | The app's web address, used in reset links in emails, for example `https://teensafe-social-space.onrender.com`. |
+| `EMAIL_FROM`, `BREVO_API_KEY` or `RESEND_API_KEY` | Turn on "Forgot password?" emails (Brevo and Resend both have free plans). Without them, an admin makes the reset link instead. |
 | `PORT` | Optional. Default 3000. |
 
 ## Build stages (from the plan)
@@ -39,6 +41,7 @@ Open **http://localhost:3000**. On a laptop the database is PGlite, a small Post
 
 - **Private details stay private.** Email, password and date of birth are never sent to other people. A public profile shows only username, display name, bio and avatar.
 - **Passwords** are stored only as a scrambled version (scrypt) that can't be turned back.
+- **Forgot password:** an email link that works once, for 30 minutes (same answer whether or not the email has an account, max 3 emails an hour). Until email is switched on, an admin makes a link (works once, for 24 hours) and gives it to the teen in person; the admin never sees the password. Using a link logs the account out everywhere.
 - **Logins** use a cookie that page scripts can't read. The database keeps only a fingerprint of it.
 - **Nobody can make themselves an admin.** Profile edits can only change display name, bio and avatar. Admins come from `ADMIN_EMAILS`.
 - **Age check at sign-up** (13 to 19; admins and mentors excepted). The range isn't shown anywhere: people outside it just see "Sorry, you don't qualify to join Ama2K."
